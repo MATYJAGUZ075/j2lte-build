@@ -9,7 +9,7 @@
 
   <project name="android_device_samsung_universal3475-common"
            path="device/samsung/universal3475-common"
-           remote="maty" revision="j2lte-patches-merged" />
+           remote="maty" revision="lineage-17.1" />
 
   <!-- Kernel con soporte Clang (16370b5d796) -->
   <project name="android_kernel_samsung_exynos3475"

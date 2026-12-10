@@ -2,7 +2,7 @@ diff --git a/camera/Camera2Wrapper.cpp b/camera/Camera2Wrapper.cpp
 index fa862df..7451d87 100644
 --- a/camera/Camera2Wrapper.cpp
 +++ b/camera/Camera2Wrapper.cpp
-@@ -648,6 +648,63 @@ done:
+@@ -648,6 +648,66 @@ done:
   * implementation of camera_module functions
   *******************************************************************/
  
@@ -47,8 +47,11 @@ index fa862df..7451d87 100644
 +    cam = (camera_device_t *)device;
 +    if (cam->ops != NULL && cam->ops->get_parameters != NULL) {
 +        params = cam->ops->get_parameters(cam);
-+        usable = flattened_param_has_value(params, "supported-picture-sizes") &&
-+                 flattened_param_has_value(params, "focal-length");
++    // El HAL de Samsung publica "picture-size-values" (no la clave
++    // estandar "supported-picture-sizes"): con la clave estandar el
++    // sondeo siempre daba negativa y la frontal nunca se exponia.
++    usable = flattened_param_has_value(params, "picture-size-values") &&
++             flattened_param_has_value(params, "focal-length");
 +    }
 +
 +    if (params != NULL)

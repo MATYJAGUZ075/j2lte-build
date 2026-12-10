@@ -1,0 +1,25 @@
+libcsc: csc_deinit sin csc_init_hw no es un error
+
+En builds GSCALER (exynos3475) el switch de csc_deinit no tiene case
+para CSC_HW_TYPE_FIMC (0): un handle creado con csc_init pero sin
+csc_init_hw queda con csc_hw_type=0 (default del memset) y al cerrar
+la camara se logueaba csc_deinit:: unsupported csc_hw_type. Ese
+handle nunca creo HW (csc_hw_handle es NULL), asi que no hay nada
+que liberar: el case FIMC en builds sin USES_FIMC es un no-op.
+En builds FIMC el parche no cambia nada (el case ya existe).
+
+diff --git a/libcsc/csc.c b/libcsc/csc.c
+--- a/libcsc/csc.c
++++ b/libcsc/csc.c
+@@ -947,6 +947,11 @@ CSC_ERRORCODE csc_deinit(
+             exynos_fimc_destroy(csc_handle->csc_hw_handle);
+             break;
+ #endif
++#ifndef USES_FIMC
++        case CSC_HW_TYPE_FIMC:
++            /* Sin csc_init_hw previo no se creo HW: nada que liberar. */
++            break;
++#endif
+ #ifdef USES_GSCALER
+         case CSC_HW_TYPE_GSCALER:
+             if (csc_handle->hw_property.fixed_node < CSC_HW_SC0)

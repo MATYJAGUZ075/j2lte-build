@@ -152,7 +152,7 @@ on:
       pstore_diag:
         description: 'Diagnóstico: inyecta pstore/ramoops + ram console al defconfig del kernel (boot colgado se captura en RAM y sobrevive warm reboot); ademas apaga fbcon, neutraliza bpfloader (A13 sin eBPF en kernel 3.10) y pone step-markers en decon_probe'
         required: false
-        default: true
+        default: false
         type: boolean
 
       bpfloader_module:

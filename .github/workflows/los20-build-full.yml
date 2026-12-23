@@ -1891,8 +1891,7 @@ jobs:
           PYEOF
           grep -n "diag_hwc_thread" "$HAL/libhwcutils/ExynosMPPv2.cpp" "$HAL/libhwcutils/ExynosMPP.cpp"
           echo "OK: libhwcutils con owner sp<> antes de Thread::run (HWC sin abort)"
-      - name: 'Diag userspace: neutralizar bpfloader (bootloop bpfloader-failed)'
-        if: ${{ inputs.pstore_diag == true }}
+      - name: 'Userspace: neutralizar bpfloader (compatibilidad kernel 3.10 sin eBPF)'
         working-directory: /home/runner/los20
         run: |
           set -e

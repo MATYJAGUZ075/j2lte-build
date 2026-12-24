@@ -12,6 +12,15 @@
 #     (FIX-014, igual que full).
 #   - Agregado rescue de bacon.log en telemetría (igual que full).
 #
+# FIX-038 (2026-12-23): sincronizado con los20-build-full.yml:
+#   - Fix USB: CONFIG_USB_FUNCTIONFS=n (antes =y, lo contrario que full).
+#   - bpfloader neutralizado siempre (no depende de pstore_diag).
+#   - pstore_diag desactivado por defecto.
+#   - Parches: agregados mapeos Trebuchet y lineage-sdk.
+#   - GUARD post-sync movido a después de las podas y el filtro .repo.
+#   - Limpieza symbols en background reemplazada por FIX-037 (solo systemimage).
+#   - Limpieza de ccache limitada a la rama actual; timeout 360.
+#
 # Estrategia:
 # repo sync → liberar espacio opcional → lunch → guard → build
 
@@ -63,7 +72,7 @@ on:
       pstore_diag:
         description: 'Diagnóstico: inyecta pstore/ramoops + ram console al defconfig del kernel (boot colgado se captura en RAM y sobrevive warm reboot)'
         required: false
-        default: true
+        default: false
         type: boolean
 
       bpfloader_module:
@@ -73,7 +82,7 @@ on:
         type: boolean
 
       apply_fixes:
-        description: 'FIXES: (1) hardware/samsung_slsi/exynos libhwcutils -> android::sp owner antes de Thread::run() (abort incStrongRequireStrong del HWC, tombstone_46) ; (2) defconfig -> CONFIG_USB_FUNCTIONFS=y (adbd A13 necesita /dev/usb-ffs/adb; el device ya trae init.universal3475.usb.rc en /system/etc/init/, auto-importado en A13).'
+        description: 'FIXES: (1) hardware/samsung_slsi/exynos libhwcutils -> android::sp owner antes de Thread::run() (abort incStrongRequireStrong del HWC, tombstone_46) ; (2) defconfig -> CONFIG_USB_FUNCTIONFS=n (g_android debe ganar el UDC).'
         required: false
         default: true
         type: boolean
@@ -135,7 +144,7 @@ jobs:
   stage-build:
     if: inputs.probe_mnt != true
     runs-on: ubuntu-24.04
-    timeout-minutes: 350
+    timeout-minutes: 360
 
     permissions:
       contents: read
@@ -451,18 +460,6 @@ jobs:
       # ============================================================
       # GUARD espacio post-sync (FIX-014)
       # ============================================================
-      - name: GUARD espacio post-sync (FIX-014)
-        env:
-          MIN_FREE_GB: ${{ github.event.inputs.min_free_gb || 40 }}
-        run: |
-          set -e
-          FREE_GB=$(df -BG / | awk 'NR==2 {gsub(/G/,"",$4); print $4}')
-          echo "Espacio libre post-sync: ${FREE_GB}G (minimo exigido: ${MIN_FREE_GB}G)"
-          if [ "${FREE_GB:-0}" -lt "${MIN_FREE_GB}" ]; then
-            echo "::error::Espacio libre insuficiente post-sync: ${FREE_GB}G < ${MIN_FREE_GB}G. El build no cabra. Cancela o relanza con runner mas grande."
-            exit 1
-          fi
-
       - name: "Parches de framework (system/netd)"
         working-directory: ${{ github.workspace }}
         run: |
@@ -475,6 +472,7 @@ jobs:
             # El dirname del parche (p.ej. "system-netd") no coincide con la
             # ruta del repo (p.ej. "system/netd"): se mapea aqui.
             CASE="$(basename "$(dirname "$P")")"
+            NAME="$CASE"
             case "$CASE" in
               system-netd) NAME="system/netd" ;;
               # SystemServer.java vive en frameworks/base, no en system/server.
@@ -487,27 +485,32 @@ jobs:
               # repo ("universal3475-common"), asi que tr '-' '/' partiria
               # en dos y no encontraria el repo.
               device-samsung-universal3475-common) NAME="device/samsung/universal3475-common" ;;
+              # El launcher de LOS20 es Trebuchet (LineageOS/android_packages_apps_Trebuchet,
+              # paquete com.android.launcher3). NO existe packages/apps/Launcher3 en el
+              # manifest de LOS20: un parche ahi aborta el build con
+              # "(omitido: packages/apps/Launcher3 no es un repo)".
+              packages-apps-Trebuchet) NAME="packages/apps/Trebuchet" ;;
+              # El SDK de Lineage (los servicios "external" de LineageSystemServer)
+              # se sincroniza en el path "lineage-sdk" (LineageOS/android_lineage-sdk
+              # en el manifest LOS20). La regla generica tr '-' '/' daria
+              # "lineage/sdk", que no existe, y el build abortaria.
+              lineage-sdk) NAME="lineage-sdk" ;;
               *) NAME="$(echo "$CASE" | tr '-' '/')" ;;
             esac
             echo "  aplicando $(basename "$P") -> $NAME"
-            if [ ! -d "$HOME/los20/$NAME" ]; then
-              echo "::error::repo destino no existe: $NAME (parche $P)"
-              exit 1
-            fi
-
             # "build" NO es un repo git en LineageOS 20: los repos reales son
             # build/make, build/soong y build/blueprint. Un parche con nombre
-            # "jit-optional-in-runtime_libart" apunta a build/make (target/product).
-            # Se prueban esos candidatos ademas de $NAME.
+            # "jit-optional-in-runtime_libart" apunta en realidad a build/make
+            # (target/product/runtime_libart.mk). Se prueban esos candidatos
+            # además de $NAME (originalmente: git -C build -> "no aplica").
             CANDS="$NAME"
             if [ "$NAME" = "build" ]; then
               CANDS="build/make build/soong build/blueprint art"
             fi
-
             DONE=0
             for T in $CANDS; do
-              if [ ! -e "$T/.git" ]; then
-                echo "    (omitido: $T no es un repo git)"
+              if [ ! -d "$HOME/los20/$T" ]; then
+                echo "    (omitido: $T no es un repo sincronizado por el manifest)"
                 continue
               fi
               if git -C "$T" apply --check "$P" 2>/tmp/apply-err.txt; then
@@ -531,10 +534,17 @@ jobs:
                 sed 's/^/      /' /tmp/apply-err.txt | head -15
               fi
             done
-
             if [ "$DONE" != "1" ]; then
               echo "--- archivos que toca el parche ---"
               grep '^diff --git' "$P" | head -10 || true
+              echo "--- repos candidatos y su estado ---"
+              for T in $CANDS; do
+                if [ -d "$HOME/los20/$T" ]; then
+                  echo "    $T: sincronizado (no aplica el parche)"
+                else
+                  echo "    $T: NO sincronizado por el manifest"
+                fi
+              done
               echo "::error::el parche $P no aplica sobre ninguno de: $CANDS"
               exit 1
             fi
@@ -543,21 +553,10 @@ jobs:
           echo "=== parches aplicados: $APPLIED ==="
           git -C system/netd --no-pager diff --stat || true
           git -C frameworks/base --no-pager diff --stat || true
-
-
-          du -sh .repo 2>/dev/null || true
-          echo "=== .repo COMPONENTS ==="
-          du -sh .repo/* 2>/dev/null | sort -h || true
-          echo "=== project-objects ==="
-          du -sh .repo/project-objects 2>/dev/null || true
-          echo "=== projects ==="
-          du -sh .repo/projects 2>/dev/null || true
-          echo "=== .repo/projects breakdown (temporal, solo lectura) ==="
-          du -sh .repo/projects/* 2>/dev/null | sort -rh | head -30 || true
-          echo "=== largest files in projects ==="
-          find .repo/projects -type f -printf '%s %p\n' 2>/dev/null | sort -nr | head -30 || true
-          echo "=== FREE SPACE ==="
-          df -h /
+          git -C packages/apps/Trebuchet --no-pager diff --stat || true
+      # ============================================================
+      # PODAS POST-SYNC (sincronizadas desde los20-build-stages.yml)
+      # ============================================================
 
       - name: Poda post-sync (prebuilts/rust/darwin-x86)
         working-directory: /home/runner/los20
@@ -1592,6 +1591,18 @@ jobs:
       # BUILD CONFIG
       # ============================================================
 
+      - name: GUARD espacio post-sync (FIX-014)
+        env:
+          MIN_FREE_GB: ${{ github.event.inputs.min_free_gb || 40 }}
+        run: |
+          set -e
+          FREE_GB=$(df -BG / | awk 'NR==2 {gsub(/G/,"",$4); print $4}')
+          echo "Espacio libre post-sync: ${FREE_GB}G (minimo exigido: ${MIN_FREE_GB}G)"
+          if [ "${FREE_GB:-0}" -lt "${MIN_FREE_GB}" ]; then
+            echo "::error::Espacio libre insuficiente post-sync: ${FREE_GB}G < ${MIN_FREE_GB}G. El build no cabra. Cancela o relanza con runner mas grande."
+            exit 1
+          fi
+
       - name: Toolchain del kernel (experimento A/B)
         working-directory: /home/runner/los20
         run: |
@@ -1893,7 +1904,7 @@ jobs:
           grep -nE "^#? ?CONFIG_FRAMEBUFFER_CONSOLE" "$CFG"
           echo "OK: fbcon apagado en la defconfig diag (test register_framebuffer)"
 
-      - name: 'Fix USB: CONFIG_USB_FUNCTIONFS=y (adbd A13 /dev/usb-ffs/adb)'
+      - name: 'Fix USB: g_android debe ganar el UDC (CONFIG_USB_FUNCTIONFS=n)'
         if: ${{ inputs.apply_fixes }}
         working-directory: /home/runner/los20
         run: |
@@ -1907,19 +1918,61 @@ jobs:
             fi
           done
           test -n "$CFG" || { echo "::error::defconfig no encontrado (lineage_j2lte_defconfig/lineage-j2lte_defconfig) en $KDIR"; exit 2; }
+          # CONFIG_USB_FUNCTIONFS compila g_ffs.o, que es un driver de UDC
+          # competidor del g_android.o de Samsung (CONFIG_USB_G_ANDROID +
+          # CONFIG_USB_ANDROID_SAMSUNG_COMPOSITE). Los dos compiten por el UDC
+          # 13580000.usb y solo uno puede engancharse.
+          #
+          # Gana g_ffs, y entonces NO existe /sys/class/android_usb, que es la
+          # unica interfaz por la que se puede cambiar la funcion USB. Medido:
+          #
+          #   $ ls /sys/class/android_usb/
+          #   No such file or directory
+          #   $ ls /sys/class/udc/13580000.usb/device/gadget/
+          #   power
+          #   uevent            (vacio: ni functions, ni enable, ni idVendor)
+          #   $ getprop | grep sys.usb
+          #   [sys.usb.config]: [adb]
+          #   [sys.usb.state]: [adb]
+          #
+          # Con eso el dispositivo queda como ADB puro: no hay MTP, ni PTP, ni
+          # RNDIS, y ademas el UsbService se queda sin UsbDeviceManager, con lo
+          # que Ajustes -> Preferencias USB cierra la app de Ajustes:
+          #
+          #   java.lang.IllegalStateException
+          #     at com.android.server.usb.UsbService.getCurrentFunctions(UsbService.java:628)
+          #
+          # Con g_android enganchado aparece /sys/class/android_usb/android0/
+          # con todas las funciones de Samsung (adb, f_ffs, mtp, rndis,
+          # mass_storage, accessory...) y el init.universal3475.usb.rc del
+          # ramdisk, que ya tiene los handlers de mtp, mtp,adb, ptp, ptp,adb,
+          # rndis, rndis,adb, mass_storage..., puede activarlas.
+          #
+          # El ADB por functionfs sigue funcionando con esta configuracion:
+          # android.c incluye f_fs.c (sin ifdef de CONFIG_USB_FUNCTIONFS) asi
+          # que la funcion f_ffs existe dentro de g_android, y el init rc hace
+          # justo lo que espera de ese camino:
+          #
+          #   mount functionfs adb /dev/usb-ffs/adb uid=2000,gid=2000
+          #   write /sys/class/android_usb/android0/f_ffs/aliases adb
           if grep -q '^CONFIG_USB_FUNCTIONFS=y' "$CFG"; then
-            echo "CONFIG_USB_FUNCTIONFS ya activo, sin cambios"
+            sed -i 's|^CONFIG_USB_FUNCTIONFS=y$|# CONFIG_USB_FUNCTIONFS is not set|' "$CFG"
+            echo "CONFIG_USB_FUNCTIONFS desactivado (g_android debe ganar el UDC)"
           elif grep -q '^# CONFIG_USB_FUNCTIONFS is not set' "$CFG"; then
-            sed -i 's|^# CONFIG_USB_FUNCTIONFS is not set$|# fix_usb_functionfs toggle\nCONFIG_USB_FUNCTIONFS=y|' "$CFG"
-            echo "CONFIG_USB_FUNCTIONFS activado (flip is-not-set -> y)"
+            echo "CONFIG_USB_FUNCTIONFS ya desactivado, sin cambios"
           else
-            printf '\n# fix_usb_functionfs\nCONFIG_USB_FUNCTIONFS=y\n' >> "$CFG"
-            echo "CONFIG_USB_FUNCTIONFS anadido"
+            printf '\n# CONFIG_USB_FUNCTIONFS is not set\n' >> "$CFG"
+            echo "CONFIG_USB_FUNCTIONFS desactivado (anadido)"
           fi
           grep -nE '^#? ?CONFIG_USB_FUNCTIONFS' "$CFG"
-          # el composite samsung (android.c) incluye la funcion ffs (f_ffs/aliases)
-          # que init.universal3475.usb.rc monta en /dev/usb-ffs/adb (on fs).
-          echo "OK: functionfs en la kernel (adbd A13 -> /dev/usb-ffs/adb/ep0)"
+          # OJO: el simbolo que hacia falta para que el gadget enumere es
+          # CONFIG_USB_EXYNOS_SWITCH: con el, s3c_udc_start() imprime
+          # "usb: Skip udc_enable" y nunca llama a udc_enable(), el gadget queda
+          # bound pero no enumera y el host no ve ningun dispositivo USB.
+          # Corregido en el kernel (FIX-020, commit eb6cc019).
+          echo "OK: g_android tiene el UDC (sin CONFIG_USB_FUNCTIONFS)"
+          # Verificacion explicita del simbolo que realmente importaba:
+          grep -n 'USB_EXYNOS_SWITCH' "$CFG" || echo "(sin CONFIG_USB_EXYNOS_SWITCH: is_nonswitch() == true, udc_enable() se llama)"
 
       - name: 'Fix HWC: thread owner ExynosMPP antes de run() (abort incStrongRequireStrong)'
         if: ${{ inputs.apply_fixes }}
@@ -1971,8 +2024,7 @@ jobs:
           grep -n "diag_hwc_thread" "$HAL/libhwcutils/ExynosMPPv2.cpp" "$HAL/libhwcutils/ExynosMPP.cpp"
           echo "OK: libhwcutils con owner sp<> antes de Thread::run (HWC sin abort)"
 
-      - name: 'Diag userspace: neutralizar bpfloader (bootloop bpfloader-failed)'
-        if: ${{ inputs.pstore_diag == true }}
+      - name: 'Userspace: neutralizar bpfloader (compatibilidad kernel 3.10 sin eBPF)'
         working-directory: /home/runner/los20
         run: |
           set -e
@@ -2233,50 +2285,6 @@ jobs:
           echo "=== KOTLINC (candidata registrada 94M, NO borrar) ==="
           du -sh /usr/share/kotlinc 2>/dev/null || true
 
-      - name: Limpieza tardía symbols (una vez, solo systemimage sin EXTRA)
-        id: symbolsclean
-        background: true
-        working-directory: /home/runner/los20
-        run: |
-          set +e
-          # Gate estricto: solo STAGE=systemimage (TARGET resuelto) y EXTRA
-          # vacío. Cualquier otro caso: salir sin tocar nada.
-          if [ "${TARGET:-}" != "systemimage" ]; then
-            echo "skip: TARGET=$TARGET no es systemimage -> sin limpieza"
-            exit 0
-          fi
-          if [ -n "${EXTRA:-}" ]; then
-            echo "skip: EXTRA no vacío ($EXTRA) -> sin limpieza (dist/ota podrían necesitar symbols/)"
-            exit 0
-          fi
-          SYMDIR="out/target/product/j2lte/symbols"
-          BRKDIR="out/target/product/j2lte/breakpad"
-          FLAG="/tmp/SYMBOLS_CLEANED"
-          # Bucle vigilante: dispara UNA sola vez al cruzar el umbral tardío
-          # (~90% ninja) o symbols/>1G con progreso >85%. Las copias son
-          # order-only por diseño (dynamic_binary.mk:86-89): borrarlas no
-          # fuerza rebuilds; systemimage filtra TARGET_OUT y nunca las lee.
-          while [ ! -e /tmp/BUILD_DONE ]; do
-            PROG="$(grep -aoE '\[ *[0-9]+% +[0-9]+/[0-9]+\]' /tmp/stage.log 2>/dev/null | tail -1 || true)"
-            PCT="$(echo "$PROG" | grep -oE '[0-9]+%' | tr -d '%' | head -1)"
-            PCT="${PCT:-0}"
-            SYMSZ="$(du -sb "$SYMDIR" 2>/dev/null | cut -f1 || echo 0)"
-            SYMSZ="${SYMSZ:-0}"
-            FIRE=0
-            [ "$PCT" -ge 90 ] && FIRE=1
-            if [ "$SYMSZ" -gt 1073741824 ] && [ "$PCT" -gt 85 ]; then FIRE=1; fi
-            if [ "$FIRE" = "1" ] && [ ! -e "$FLAG" ]; then
-              echo "### LIMPIEZA SYMBOLS pct=${PCT}% symsize=${SYMSZ}B -> rm UNA vez ###"
-              df -h / | head -2
-              rm -rf "$SYMDIR" "$BRKDIR" 2>/dev/null || true
-              touch "$FLAG" 2>/dev/null || true
-              df -h / | head -2
-              break
-            fi
-            sleep 60
-          done
-          echo "fin vigía symbols (BUILD_DONE o ya disparado)"
-
       - name: Build targets
         id: build
         # NOTA: este step NO debe llevar `background: true`.
@@ -2347,6 +2355,30 @@ jobs:
             dmesg_probe
           }
 
+          ninja_pct() {
+            grep -aoE '\[ *[0-9]+%+' /tmp/stage.log 2>/dev/null | tail -1 \
+              | tr -dc '0-9' || echo 0
+          }
+          try_space_cleanup() {
+            case "$PWD" in */los20) ;; *) return 0;; esac
+            # solo systemimage sin EXTRA (otros targets podrían necesitar symbols/)
+            [ "${TARGET:-}" = "systemimage" ] && [ -z "${EXTRA:-}" ] || return 0
+            pgrep -c -f 'clang|cc1|ld\.gold|rustc' >/dev/null 2>&1 && return 0
+            pgrep -c ninja >/dev/null 2>&1 || return 0
+            local p free_mb
+            p="$(ninja_pct)"; [ "${p:-0}" -ge 97 ] || return 0
+            free_mb=$(df -B1 / | awk 'NR==2{print int($4/1048576)}')
+            [ "${free_mb:-0}" -lt $((15*1024)) ] || return 0
+            [ -f /tmp/space_freed.flag ] && return 0
+            local antes tras
+            antes=$(df -B1 / | awk 'NR==2{print int($4/1048576)}')
+            find out/soong/.intermediates out/target/product/j2lte/obj \
+              \( -name '*.a' -o -name '*.rlib' \) -mmin +2 -delete 2>/dev/null
+            rm -rf out/target/product/j2lte/symbols
+            touch /tmp/space_freed.flag
+            tras=$(df -B1 / | awk 'NR==2{print int($4/1048576)}')
+            echo "### FIX-037 LIBERADO_MB=$((tras-antes)) free=${tras} MB (ninja ${p}%) ###" | tee -a "$LOG"
+          }
           last_gasp() {
             echo "### BAJISMO free -> volcado final ###"
             df -h /
@@ -2367,6 +2399,7 @@ jobs:
                 echo "### UMBRAL ${TELEM_FREE_GB:-25}GB free=${free_mb}MB -> muestreo denso cada 5s ###" | tee -a "$LOG"
                 while :; do
                   monitor_dense | tee -a "$LOG"
+                  try_space_cleanup
                   f2=$(df -B1 / | awk 'NR==2{print $4/1048576}')
                   if [ "${f2%.*}" -lt 100 ]; then
                     last_gasp | tee -a "$LOG" 2>&1
@@ -2390,6 +2423,7 @@ jobs:
           # --- FIN MONITOR ---
 
           export WITH_DEXPREOPT=false
+          unset WITH_DEXPREOPT_BOOT_IMG_AND_SYSTEM_SERVER_ONLY
 
           echo "=== WITH_DEXPREOPT=$WITH_DEXPREOPT ==="
 
@@ -2488,6 +2522,7 @@ jobs:
         if: ${{ always() && inputs.cache == 'activado' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF: refs/heads/${{ github.ref_name }}
         run: |
           NS="ccache-j2lte-${{ inputs.stage }}-${{ inputs.kernel_toolchain }}"
           NEW_KEY="${NS}-${{ github.run_id }}"
@@ -2495,12 +2530,12 @@ jobs:
           # Si el save falló (p.ej. /home/runner/.ccache ausente) NEW_KEY no
           # existe y NO se borra nada. Antes se borraba la única caché que
           # hubiese y se perdía todo el ccache.
-          if [ "$(gh cache list --key "$NEW_KEY" --json key --jq 'length' 2>/dev/null || echo 0)" != "1" ]; then
+          if [ "$(gh cache list --ref "$REF" --key "$NEW_KEY" --json key --jq 'length' 2>/dev/null || echo 0)" != "1" ]; then
             echo "::warning::la caché nueva no se guardó; no se borra ninguna caché"
             exit 0
           fi
           # Borra solo las del MISMO namespace, conservando la nueva.
-          gh cache list --key "${NS}-" --limit 100 --json id,key --jq '.[] | "\(.id) \(.key)"' 2>/dev/null | while read -r id key; do
+          gh cache list --ref "$REF" --key "${NS}-" --limit 100 --json id,key --jq '.[] | "\(.id) \(.key)"' 2>/dev/null | while read -r id key; do
             if [ "$key" != "$NEW_KEY" ]; then
               if gh cache delete "$id" >/dev/null 2>&1; then
                 echo "caché vieja borrada: $key"
@@ -2619,7 +2654,7 @@ jobs:
           cp "$KOBJ/.config" "$GITHUB_WORKSPACE/kernel-forensic/" 2>/dev/null || echo "skip: .config ausente en KOBJ"
           CFG2=$(find /home/runner/los20/kernel/samsung/exynos3475 /home/runner/los20/out -maxdepth 7 -name ".config" 2>/dev/null | head -1)
           [ -n "$CFG2" ] && { cp "$CFG2" "$GITHUB_WORKSPACE/kernel-forensic/kernel-config-fallback"; echo "config fallback: $CFG2"; } || echo "skip: .config no encontrado por find"
-          DCONF=$(grep -l "CONFIG_PSTORE=y" /home/runner/los20/kernel/samsung/exynos3475/arch/arm/configs/*.defconfig 2>/dev/null | head -1)
+          DCONF=$(grep -l "CONFIG_PSTORE=y" /home/runner/los20/kernel/samsung/exynos3475/arch/arm/configs/*defconfig 2>/dev/null | head -1)
           [ -n "$DCONF" ] && { cp "$DCONF" "$GITHUB_WORKSPACE/kernel-forensic/defconfig-$(basename "$DCONF")"; echo "defconfig inyectado: $DCONF"; } || echo "skip: defconfig con pstore no encontrado"
           cp "$KOBJ/arch/arm/boot/zImage-dtb" "$GITHUB_WORKSPACE/kernel-forensic/" 2>/dev/null || echo "skip: zImage-dtb ausente"
           cp "$KOBJ"/arch/arm/boot/dts/exynos3475-j2lte_swa_open_*.dtb "$GITHUB_WORKSPACE/kernel-forensic/" 2>/dev/null || echo "skip: dtbs ausentes"

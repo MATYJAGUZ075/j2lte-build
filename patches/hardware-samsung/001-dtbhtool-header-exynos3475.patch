@@ -1,0 +1,32 @@
+diff --git a/dtbhtool/samsung_dtbh.h b/dtbhtool/samsung_dtbh.h
+index e707245..838c977 100644
+--- a/dtbhtool/samsung_dtbh.h
++++ b/dtbhtool/samsung_dtbh.h
+@@ -23,22 +23,14 @@
+  * You need to extract the values for your target manually.
+  */
+ 
+-#if 0 // DUMMY
++/* J2 (exynos3475): mismos valores que device/samsung/universal3475-common/include */
+ #define DTBH_MAGIC         "DTBH"
+ #define DTBH_VERSION       2
+-#define DTBH_PLATFORM      "k3g"
+-#define DTBH_SUBTYPE       "k3g_eur_open"
+-/* Hardcoded entry */
+-#define DTBH_PLATFORM_CODE 0x1e92
+-#define DTBH_SUBTYPE_CODE  0x7d64f612
+-
+-/* DTBH_MAGIC + DTBH_VERSION + DTB counts */
++#define DTBH_PLATFORM      "android"
++#define DTBH_SUBTYPE       "samsung"
++#define DTBH_PLATFORM_CODE 0x000050a6
++#define DTBH_SUBTYPE_CODE  0x217584da
+ #define DT_HEADER_PHYS_SIZE 12
+-
+-/*
+- * keep the eight uint32_t entries first in this struct so we can memcpy them to the file
+- */
+ #define DT_ENTRY_PHYS_SIZE (sizeof(uint32_t) * 8)
+-#endif // DUMMY
+ 
+ #endif // _SAMSUNG_DTBH_H_

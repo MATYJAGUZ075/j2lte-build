@@ -2621,8 +2621,9 @@ jobs:
           [ -n "$CFG2" ] && { cp "$CFG2" "$GITHUB_WORKSPACE/kernel-forensic/kernel-config-fallback"; echo "config fallback: $CFG2"; } || echo "skip: .config no encontrado por find"
           DCONF=$(grep -l "CONFIG_PSTORE=y" /home/runner/los20/kernel/samsung/exynos3475/arch/arm/configs/*.defconfig 2>/dev/null | head -1)
           [ -n "$DCONF" ] && { cp "$DCONF" "$GITHUB_WORKSPACE/kernel-forensic/defconfig-$(basename "$DCONF")"; echo "defconfig inyectado: $DCONF"; } || echo "skip: defconfig con pstore no encontrado"
+          cp "$KOBJ/arch/arm/boot/zImage" "$GITHUB_WORKSPACE/kernel-forensic/" 2>/dev/null || echo "skip: zImage ausente"
           cp "$KOBJ/arch/arm/boot/zImage-dtb" "$GITHUB_WORKSPACE/kernel-forensic/" 2>/dev/null || echo "skip: zImage-dtb ausente"
-          cp "$KOBJ"/arch/arm/boot/dts/exynos3475-j2lte_swa_open_*.dtb "$GITHUB_WORKSPACE/kernel-forensic/" 2>/dev/null || echo "skip: dtbs ausentes"
+          cp "$KOBJ"/arch/arm/boot/dts/exynos3475-j2lte_*.dtb "$GITHUB_WORKSPACE/kernel-forensic/" 2>/dev/null || echo "skip: dtbs ausentes"
           ls -la "$GITHUB_WORKSPACE/kernel-forensic/"
 
       - name: Upload kernel forense (A/B toolchain)

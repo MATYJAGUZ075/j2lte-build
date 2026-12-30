@@ -1,0 +1,11 @@
+diff --git a/sepolicy/vendor/hal_audio_default.te b/sepolicy/vendor/hal_audio_default.te
+index 0a725b5..ff10499 100644
+--- a/sepolicy/vendor/hal_audio_default.te
++++ b/sepolicy/vendor/hal_audio_default.te
+@@ -2,3 +2,6 @@
+ # que A13 restringe a los dominios de sistema (default_prop/system_prop).
+ allow hal_audio_default default_prop:file r_file_perms;
+ allow hal_audio_default system_prop:file r_file_perms;
++
++# A2DP legacy: el HAL de audio se conecta al socket de control de Bluetooth
++allow hal_audio_default bluetooth:unix_stream_socket connectto;

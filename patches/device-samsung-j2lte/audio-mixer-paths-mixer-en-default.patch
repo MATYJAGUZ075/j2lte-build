@@ -1,0 +1,12 @@
+diff --git a/configs/audio/mixer_paths.xml b/configs/audio/mixer_paths.xml
+index 2fe7ab7..962c83c 100644
+--- a/configs/audio/mixer_paths.xml
++++ b/configs/audio/mixer_paths.xml
+@@ -10,6 +10,7 @@
+ 	<!-- Reset configurations -->
+ 	<ctl name="HP HP On" value="0" />
+ 	<ctl name="AudioMixer CH2 DOUT Select" value="AIF4IN" />
++	<ctl name="AudioMixer Mixer En" value="On" />
+ 	<!-- TODO: Need to figure out what to put in reset configuration. -->
+ 
+ 	<!-- default routes -->

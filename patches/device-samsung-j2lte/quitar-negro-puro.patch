@@ -1,0 +1,24 @@
+diff --git a/device.mk b/device.mk
+index 7e58b70..d61d30a 100644
+--- a/device.mk
++++ b/device.mk
+@@ -164,19 +164,6 @@ PRODUCT_PACKAGES += \
+ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/privapp-permissions-j2lte-settings.xml:$(TARGET_COPY_OUT_PRODUCT)/privapp-permissions/j2lte-settings.xml
+ 
+-# Tema de negro puro (RRO sobre framework-res y sobre el launcher).
+-#
+-# En A13 el fondo del tema oscuro es #121212 y con el color dinamico el tono
+-# depende del wallpaper. Estos RRO lo pasan a negro puro. No son estaticos:
+-# se habilitan desde el init (PureBlack/pure-black.rc) y se pueden apagar
+-# con "cmd overlay disable" sin rehacer la build.
+-PRODUCT_PACKAGES += \
+-    j2lte-pure-black-framework \
+-    j2lte-pure-black-launcher
+-
+-PRODUCT_COPY_FILES += \
+-    $(LOCAL_PATH)/PureBlack/pure-black.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/j2lte-pure-black.rc
+-
+ # zram: swap comprimido en RAM (en vez de solo swap en particion).
+ #
+ # Con 814 MB de RAM utiles el unico swap disponible era vnswap0 (particion), y

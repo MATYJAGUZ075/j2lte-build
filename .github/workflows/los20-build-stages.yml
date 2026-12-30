@@ -111,11 +111,17 @@ on:
         required: false
         default: ''
 
+      dexpreopt:
+        description: 'Precompilar apps y system_server en la build (WITH_DEXPREOPT=true). Probar con backup: puede no arrancar.'
+        required: false
+        type: boolean
+        default: false
+
       boot_diag:
         description: 'DIAGNÓSTICO: instala en la imagen los scripts de captura de arranque (logcat continuo + stdout/stderr de zygote) escribiendo en /data/local/tmp. Útil porque el device aún no completa el boot y sin pstore no hay logs de kernel. DESACTIVADO por defecto: nunca activarlo en builds de entrega.'
         required: false
         type: boolean
-        default: true
+        default: false
 
 concurrency:
   group: los20-stages
@@ -2421,7 +2427,7 @@ jobs:
           trap 'touch /tmp/BUILD_DONE 2>/dev/null || true; kill "$MON_PID" 2>/dev/null; wait "$MON_PID" 2>/dev/null || true; cat "$LOG" >&2' EXIT
           # --- FIN MONITOR ---
 
-          export WITH_DEXPREOPT=false
+          export WITH_DEXPREOPT=${{ inputs.dexpreopt && 'true' || 'false' }}
           unset WITH_DEXPREOPT_BOOT_IMG_AND_SYSTEM_SERVER_ONLY
 
           echo "=== WITH_DEXPREOPT=$WITH_DEXPREOPT ==="
@@ -2485,6 +2491,25 @@ jobs:
           done
 
           IFS="$OLD_IFS"
+
+      - name: Control de dexpreopt
+        if: ${{ always() && inputs.dexpreopt == true }}
+        working-directory: /home/runner/los20
+        run: |
+          P=out/target/product/j2lte
+          S=$P/system
+          if [ ! -d "$S" ]; then echo "No hay $S (no se compilo system)"; exit 0; fi
+          du -sh "$S"
+          ls -l $P/system.img 2>/dev/null || true
+          for n in services.odex SystemUI.odex '*Trebuchet*.odex' 'boot*.art'; do
+            F=$(find "$S" -name "$n" | head -3)
+            if [ -n "$F" ]; then echo "OK $n: $F"; else echo "::warning::falta $n en system"; fi
+          done
+          if grep -aq 'services.jar' "$S/etc/classpaths/systemserverclasspath.pb" 2>/dev/null; then
+            echo "OK services.jar en SYSTEMSERVERCLASSPATH"
+          else
+            echo "::warning::services.jar no aparece en systemserverclasspath.pb"
+          fi
 
       - name: Build modulo bpfloader (diag) y guardar en artefactos
         if: ${{ always() && inputs.bpfloader_module == true }}

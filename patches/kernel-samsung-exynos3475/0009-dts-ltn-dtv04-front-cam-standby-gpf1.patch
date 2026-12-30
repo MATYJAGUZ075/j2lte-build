@@ -1,0 +1,18 @@
+diff --git a/arch/arm/boot/dts/exynos3475-j2lte_ltn_dtv_04.dts b/arch/arm/boot/dts/exynos3475-j2lte_ltn_dtv_04.dts
+index b488a7b..0e1d464 100755
+--- a/arch/arm/boot/dts/exynos3475-j2lte_ltn_dtv_04.dts
++++ b/arch/arm/boot/dts/exynos3475-j2lte_ltn_dtv_04.dts
+@@ -103,11 +103,11 @@
+ 
+ 	hsi2c_8: hsi2c@138B0000 {
+ 		sr200_soc@20 {
+-			gpio_standby = <&gpc2 2 0x1>; /* VT_CAM_STBY */
++			gpio_standby = <&gpf1 0 0x1>; /* VT_CAM_STBY */
+ 		};
+ 
+ 		db8221a_soc@45 {
+-			gpio_standby = <&gpc2 2 0x1>; /* VT_CAM_STBY */
++			gpio_standby = <&gpf1 0 0x1>; /* VT_CAM_STBY */
+ 		};
+ 	};
+ 

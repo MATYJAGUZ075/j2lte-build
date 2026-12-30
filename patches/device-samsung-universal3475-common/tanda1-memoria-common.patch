@@ -1,0 +1,29 @@
+diff --git a/ramdisk/etc/fstab.universal3475 b/ramdisk/etc/fstab.universal3475
+index 7a98329..49ec351 100644
+--- a/ramdisk/etc/fstab.universal3475
++++ b/ramdisk/etc/fstab.universal3475
+@@ -49,4 +49,4 @@
+ /devices/13520000.usb/usb*                auto    auto    defaults    voldmanaged=usb:auto
+ 
+ # ZRAM
+-/dev/block/zram0                          none    swap    defaults    zramsize=536870912
++/dev/block/zram0                          none    swap    defaults    zramsize=70%
+diff --git a/ramdisk/etc/init.universal3475.rc b/ramdisk/etc/init.universal3475.rc
+index 5169491..e2b1eaa 100644
+--- a/ramdisk/etc/init.universal3475.rc
++++ b/ramdisk/etc/init.universal3475.rc
+@@ -826,7 +826,14 @@ on charger
+     write /sys/devices/system/cpu/cpu2/cpufreq/scaling_governor powersave
+     write /sys/devices/system/cpu/cpu3/cpufreq/scaling_governor powersave
+ 
++on property:sys.boot_completed=1
++    write /proc/sys/vm/dirty_expire_centisecs 200
++    write /proc/sys/vm/dirty_writeback_centisecs 500
++    write /proc/sys/vm/page-cluster 0
++    swapon_all /fstab.universal3475
++
+ service sswap /vendor/bin/sswap -s -f 1024
++      disabled
+       class core
+       user root
+       group root

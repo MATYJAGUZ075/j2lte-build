@@ -1,0 +1,44 @@
+diff --git a/device.mk b/device.mk
+index 399a868..c33c131 100644
+--- a/device.mk
++++ b/device.mk
+@@ -167,8 +167,7 @@ PRODUCT_COPY_FILES += \
+ # activacion va aqui: 256 MB de zram con prioridad 100, dejando el swap en
+ # particion como respaldo. Si el kernel no tuviera CONFIG_ZRAM, los writes y el
+ # swapon fallan con un aviso de init y el boot continua igual.
+-PRODUCT_COPY_FILES += \
+-    $(LOCAL_PATH)/init/zram.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/j2lte-zram.rc
++
+ 
+ # MTP: lo sirve el MtpService de Android 13 contra el driver f_mtp de Google
+ # (nodo /dev/mtp_usb, ioctls AOSP). Ya no se instala el daemon mtpd de Samsung
+diff --git a/ramdisk/etc/init.target.rc b/ramdisk/etc/init.target.rc
+index 3e1ed63..5bbcac2 100644
+--- a/ramdisk/etc/init.target.rc
++++ b/ramdisk/etc/init.target.rc
+@@ -22,7 +22,7 @@ on boot
+     write /proc/sys/vm/min_free_kbytes 32768
+ 
+     # Tune virtual memory
+-    write /proc/sys/vm/swappiness 160
++    write /proc/sys/vm/swappiness 40
+     write /proc/sys/vm/vfs_cache_pressure 50
+ 
+ on fs
+diff --git a/system.prop b/system.prop
+index d6db64d..517955e 100644
+--- a/system.prop
++++ b/system.prop
+@@ -42,9 +42,9 @@
+ # compilador de dex (dex2oat) baja a 192m para no tirar de 512 MB de RAM
+ # durante el arranque, y se quita el segundo pase de dexopt.
+ dalvik.vm.heapstartsize=8m
+-dalvik.vm.heaptargetutilization=0.5
+-dalvik.vm.heapminfree=1m
+-dalvik.vm.heapmaxfree=2m
++dalvik.vm.heaptargetutilization=0.75
++dalvik.vm.heapminfree=2m
++dalvik.vm.heapmaxfree=8m
+ 
+ # Radio (blob libsec-ril.so / módem tss310)
+ telephony.lteOnCdmaDevice=0

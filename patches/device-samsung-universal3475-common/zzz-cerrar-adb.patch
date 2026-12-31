@@ -1,0 +1,46 @@
+diff --git a/device-common.mk b/device-common.mk
+index 20dab40..46e3b12 100644
+--- a/device-common.mk
++++ b/device-common.mk
+@@ -415,12 +415,10 @@ endif
+ # ro.debuggable y ro.secure se declaran aqui por completitud; el init de A13
+ # puede rechazar un setprop sobre propiedades ro.* en runtime (quedan con el
+ # valor de la build), asi que no son los que resuelven el modo depuracion.
++ifeq ($(LOS20_BOOT_DIAG),true)
+ PRODUCT_COPY_FILES += \
+     $(LOCAL_PATH)/configs/init/dbg_adb_root.rc:$(TARGET_COPY_OUT_SYSTEM)/etc/init/dbg_adb_root.rc
+-
+-# ADB TCP para diagnÃƒÆ’Ã‚Â³stico post-boot
+-PRODUCT_SYSTEM_PROPERTIES += \
+-    $(LOCAL_PATH)/system.prop
++endif
+ 
+ # ADB sobre FunctionFS: forzar el camino sin AIO en userspace (el kernel 3.10
+ # no soporta fully async ffs) para que el USB no falle al volcar buffers.
+diff --git a/system.prop b/system.prop
+index 4b902ed..29082c7 100644
+--- a/system.prop
++++ b/system.prop
+@@ -1,4 +1,4 @@
+-# ADB TCP para diagnóstico post-boot
++# ADB: con autorizacion RSA (confirmacion en pantalla) y sin puerto TCP.
+ # ro.adb.secure NO se declara aquí a propósito.
+ #
+ # FIX-019 la puso en 0 y rompió el full build (run 37212107939):
+@@ -15,16 +15,11 @@
+ # de Opciones de desarrollador) + ro.debuggable=1, NO ro.adb.secure. Lo que si
+ # hace ro.adb.secure=1 es exigir la confirmacion RSA, y la clave de este PC ya
+ # quedo autorizada.
+-ro.debuggable=1
+-persist.adb.tcp.port=5555
+ # MTP: el init del vendor (ramdisk/etc/init.universal3475.usb.rc) ya tiene el
+ # bloque 'on property:sys.usb.config=mtp,adb' (escribe functions mtp,adb y
+ # arranca adbd), pero la property pedia solo 'adb', asi que la funcion MTP
+ # del gadget nunca se activaba y el PC no veia el telefono como MTP.
+ persist.sys.usb.config=mtp,adb
+-# Sin autorizacion RSA, adb no crea ~/.android/adbkey ni exige confirmacion, por
+-# lo que tambien hay que dejar el pairing en modo "sin paternalidad".
+-ro.adb.authenticate=0
+ # Dalvik/Art (portado de LOS19.1) — movidos a system_go.prop para evitar
+ # duplicados con build system defaults (Android 13 agrega defaults propios).
+ # HWC

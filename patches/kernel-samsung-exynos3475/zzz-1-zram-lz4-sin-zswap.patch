@@ -1,0 +1,132 @@
+diff --git a/arch/arm/configs/lineage-j2lte_defconfig b/arch/arm/configs/lineage-j2lte_defconfig
+index 24e8e1fa6de..b2a0781e5bd 100644
+--- a/arch/arm/configs/lineage-j2lte_defconfig
++++ b/arch/arm/configs/lineage-j2lte_defconfig
+@@ -499,7 +499,7 @@ CONFIG_CMA=y
+ CONFIG_CMA_PINPAGE_MIGRATION=y
+ CONFIG_FRONTSWAP=y
+ # CONFIG_ZBUD is not set
+-CONFIG_ZSWAP=y
++# CONFIG_ZSWAP is not set
+ CONFIG_ZSWAP_COMPACTION=y
+ # CONFIG_ZSWAP_ENABLE_WRITEBACK is not set
+ # CONFIG_ZSWAP_SAME_PAGE_SHARING is not set
+diff --git a/drivers/staging/zram/Kconfig b/drivers/staging/zram/Kconfig
+index 983314c4134..d0236b2a349 100755
+--- a/drivers/staging/zram/Kconfig
++++ b/drivers/staging/zram/Kconfig
+@@ -1,8 +1,8 @@
+ config ZRAM
+ 	tristate "Compressed RAM block device support"
+ 	depends on BLOCK && SYSFS && ZSMALLOC
+-	select LZO_COMPRESS
+-	select LZO_DECOMPRESS
++	select LZ4_COMPRESS
++	select LZ4_DECOMPRESS
+ 	default n
+ 	help
+ 	  Creates virtual block devices called /dev/zramX (X = 0, 1, ...).
+diff --git a/drivers/staging/zram/zram_drv.c b/drivers/staging/zram/zram_drv.c
+index 8af20e8d561..f734502751c 100755
+--- a/drivers/staging/zram/zram_drv.c
++++ b/drivers/staging/zram/zram_drv.c
+@@ -29,7 +29,7 @@
+ #include <linux/genhd.h>
+ #include <linux/highmem.h>
+ #include <linux/slab.h>
+-#include <linux/lzo.h>
++#include <linux/lz4.h>
+ #include <linux/string.h>
+ #include <linux/vmalloc.h>
+ 
+@@ -147,7 +147,7 @@ static inline int is_partial_io(struct bio_vec *bvec)
+ 
+ static int zram_decompress_page(struct zram *zram, char *mem, u32 index)
+ {
+-	int ret = LZO_E_OK;
++	int ret = 0;
+ 	size_t clen = PAGE_SIZE;
+ 	unsigned char *cmem;
+ 	struct zram_meta *meta = zram->meta;
+@@ -162,12 +162,12 @@ static int zram_decompress_page(struct zram *zram, char *mem, u32 index)
+ 	if (meta->table[index].size == PAGE_SIZE)
+ 		memcpy(mem, cmem, PAGE_SIZE);
+ 	else
+-		ret = lzo1x_decompress_safe(cmem, meta->table[index].size,
+-						mem, &clen);
++		ret = lz4_decompress_unknownoutputsize(cmem,
++				meta->table[index].size, mem, &clen);
+ 	zs_unmap_object(meta->mem_pool, handle);
+ 
+ 	/* Should NEVER happen. Return bio error if it does. */
+-	if (unlikely(ret != LZO_E_OK)) {
++	if (unlikely(ret)) {
+ 		pr_err("Decompression failed! err=%d, page=%u\n", ret, index);
+ 		zram_stat64_inc(zram, &zram->stats.failed_reads);
+ 		return ret;
+@@ -207,7 +207,7 @@ static int zram_bvec_read(struct zram *zram, struct bio_vec *bvec,
+ 
+ 	ret = zram_decompress_page(zram, uncmem, index);
+ 	/* Should NEVER happen. Return bio error if it does. */
+-	if (unlikely(ret != LZO_E_OK))
++	if (unlikely(ret))
+ 		goto out_cleanup;
+ 
+ 	if (is_partial_io(bvec))
+@@ -278,8 +278,8 @@ static int zram_bvec_write(struct zram *zram, struct bio_vec *bvec, u32 index,
+ 		goto out;
+ 	}
+ 
+-	ret = lzo1x_1_compress(uncmem, PAGE_SIZE, src, &clen,
+-			       meta->compress_workmem);
++	ret = lz4_compress(uncmem, PAGE_SIZE, src, &clen,
++			   meta->compress_workmem);
+ 
+ 	if (!is_partial_io(bvec)) {
+ 		kunmap_atomic(user_mem);
+@@ -287,7 +287,7 @@ static int zram_bvec_write(struct zram *zram, struct bio_vec *bvec, u32 index,
+ 		uncmem = NULL;
+ 	}
+ 
+-	if (unlikely(ret != LZO_E_OK)) {
++	if (unlikely(ret)) {
+ 		pr_err("Compression failed! err=%d\n", ret);
+ 		goto out;
+ 	}
+@@ -518,7 +518,7 @@ struct zram_meta *zram_meta_alloc(int device_id, u64 disksize)
+ 	if (!meta)
+ 		goto out;
+ 
+-	meta->compress_workmem = kzalloc(LZO1X_MEM_COMPRESS, GFP_KERNEL);
++	meta->compress_workmem = kzalloc(LZ4_MEM_COMPRESS, GFP_KERNEL);
+ 	if (!meta->compress_workmem)
+ 		goto free_meta;
+ 
+diff --git a/mm/Kconfig b/mm/Kconfig
+index 4edfa6e178e..cfd3660c9c6 100755
+--- a/mm/Kconfig
++++ b/mm/Kconfig
+@@ -611,7 +611,7 @@ config ZSMALLOC_OBJ_SEQ
+ 
+ config DIRECT_RECLAIM_FILE_PAGES_ONLY
+ 	bool "Reclaim file pages only on direct reclaim path"
+-	depends on ZSWAP
++	depends on ZSWAP || ZRAM
+ 	default n
+ 
+ config INCREASE_MAXIMUM_SWAPPINESS
+@@ -621,12 +621,12 @@ config INCREASE_MAXIMUM_SWAPPINESS
+ 
+ config FIX_INACTIVE_RATIO
+ 	bool "Fix active:inactive anon ratio to 1:1"
+-	depends on ZSWAP
++	depends on ZSWAP || ZRAM
+ 	default n
+ 
+ config TIGHT_PGDAT_BALANCE
+ 	bool "Set more tight balanced condition to kswapd"
+-	depends on ZSWAP
++	depends on ZSWAP || ZRAM
+ 	default n
+ 
+ config SWAP_ENABLE_READAHEAD

@@ -1,0 +1,29 @@
+diff --git a/ramdisk/etc/init.target.rc b/ramdisk/etc/init.target.rc
+index 3e1ed63..93dbfc4 100644
+--- a/ramdisk/etc/init.target.rc
++++ b/ramdisk/etc/init.target.rc
+@@ -22,9 +22,12 @@ on boot
+     write /proc/sys/vm/min_free_kbytes 32768
+ 
+     # Tune virtual memory
+-    write /proc/sys/vm/swappiness 160
++    write /proc/sys/vm/swappiness 100
+     write /proc/sys/vm/vfs_cache_pressure 50
+ 
++    # Menos esperas del eMMC al reactivar el reloj
++    write /sys/class/mmc_host/mmc0/clkgate_delay 50
++
+ on fs
+     # Permissions for LCD
+     chown system system /sys/class/lcd/panel/lux
+diff --git a/system.prop b/system.prop
+index 517955e..c0e35dc 100644
+--- a/system.prop
++++ b/system.prop
+@@ -158,3 +158,6 @@ bluetooth.profile.vcp.controller.enabled=false
+ # sistema en vez de apps.
+ ro.low_ramdevice=true
+ ro.config.low_ram=true
++
++# Permitir recortar apps en cache al minuto de arrancar (por defecto 10 min)
++ro.am.no_kill_cached_processes_post_boot_completed_duration_millis=60000

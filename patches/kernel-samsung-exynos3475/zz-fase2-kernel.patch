@@ -1,5 +1,5 @@
 diff --git a/arch/arm/configs/lineage-j2lte_defconfig b/arch/arm/configs/lineage-j2lte_defconfig
-index b87ac62a..b04be008 100644
+index b87ac62..493bef4 100644
 --- a/arch/arm/configs/lineage-j2lte_defconfig
 +++ b/arch/arm/configs/lineage-j2lte_defconfig
 @@ -97,20 +97,20 @@ CONFIG_RCU_STALL_COMMON=y
@@ -51,15 +51,6 @@ index b87ac62a..b04be008 100644
  CONFIG_SCHED_HRTICK=y
  # CONFIG_THUMB2_KERNEL is not set
  CONFIG_AEABI=y
-@@ -499,7 +499,7 @@ CONFIG_CMA=y
- CONFIG_CMA_PINPAGE_MIGRATION=y
- CONFIG_FRONTSWAP=y
- # CONFIG_ZBUD is not set
--CONFIG_ZSWAP=y
-+# CONFIG_ZSWAP is not set
- CONFIG_ZSWAP_COMPACTION=y
- # CONFIG_ZSWAP_ENABLE_WRITEBACK is not set
- # CONFIG_ZSWAP_SAME_PAGE_SHARING is not set
 @@ -3371,7 +3371,7 @@ CONFIG_SEC_DEBUG_LAST_KMSG=y
  CONFIG_SEC_PM=y
  CONFIG_SEC_PM_DEBUG=y
@@ -95,7 +86,7 @@ index b87ac62a..b04be008 100644
 +CONFIG_LZ4_DECOMPRESS=y
 +CONFIG_CRYPTO_LZ4=y
 diff --git a/drivers/staging/android/lowmemorykiller.c b/drivers/staging/android/lowmemorykiller.c
-index f7eb7081..0da993d4 100755
+index f7eb708..0da993d 100755
 --- a/drivers/staging/android/lowmemorykiller.c
 +++ b/drivers/staging/android/lowmemorykiller.c
 @@ -57,7 +57,7 @@ static uint32_t oom_count = 0;

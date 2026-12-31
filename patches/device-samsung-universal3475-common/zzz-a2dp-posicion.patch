@@ -1,0 +1,40 @@
+diff --git a/audio/a2dp_hw/audio_a2dp_hw.cc b/audio/a2dp_hw/audio_a2dp_hw.cc
+index cfa30fd..0bdffec 100644
+--- a/audio/a2dp_hw/audio_a2dp_hw.cc
++++ b/audio/a2dp_hw/audio_a2dp_hw.cc
+@@ -1361,27 +1361,23 @@ static int out_get_presentation_position(const struct audio_stream_out* stream,
+   // the headset playing sound in units of 1/10ms
+   uint16_t delay_report = 0;
+ 
+-  // If for some reason getting a delay fails or delay reports are disabled,
+-  // default to old delay
++  // Latencia estimada del buffer mas un margen fijo de 200 ms.
++  uint64_t latency_ms = out_get_latency(stream);
++
++  // Si el auricular informa su retardo, reemplaza al margen fijo. La posicion
++  // sale siempre de frames_presented: el contador de bytes del stack se
++  // reinicia por su cuenta y no coincide con lo que escribio AudioFlinger.
+   if (enable_delay_reporting &&
+       a2dp_get_presentation_position_cmd(&out->common, &bytes, &delay_report,
+                                          timestamp) == 0) {
+     uint64_t delay_ns = delay_report * DELAY_TO_NS;
+     if (delay_ns > MIN_DELAY_MS * MS_TO_NS &&
+         delay_ns < MAX_DELAY_MS * MS_TO_NS) {
+-      *frames = bytes / audio_stream_out_frame_size(stream);
+-
+-      timestamp->tv_nsec += delay_ns;
+-      if (timestamp->tv_nsec > 1 * SEC_TO_NS) {
+-        timestamp->tv_sec++;
+-        timestamp->tv_nsec -= SEC_TO_NS;
+-      }
+-      return 0;
++      latency_ms = latency_ms - 200 + delay_ns / MS_TO_NS;
+     }
+   }
+ 
+-  uint64_t latency_frames =
+-      (uint64_t)out_get_latency(stream) * out->common.cfg.rate / 1000;
++  uint64_t latency_frames = latency_ms * out->common.cfg.rate / 1000;
+   if (out->frames_presented >= latency_frames) {
+     clock_gettime(CLOCK_MONOTONIC, timestamp);
+     *frames = out->frames_presented - latency_frames;

@@ -28,7 +28,7 @@ index 5bbcac2..3eff1bb 100644
 -    write /proc/sys/vm/min_free_kbytes 32768
  
      # Tune virtual memory
-     write /proc/sys/vm/swappiness 40
+     write /proc/sys/vm/swappiness 160
 @@ -43,8 +42,6 @@ on fs
      copy /efs/Battery/prev_batt_capacity_max /sys/class/power_supply/battery/batt_capacity_max
  

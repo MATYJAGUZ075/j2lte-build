@@ -12,19 +12,6 @@ index 399a868..c33c131 100644
  
  # MTP: lo sirve el MtpService de Android 13 contra el driver f_mtp de Google
  # (nodo /dev/mtp_usb, ioctls AOSP). Ya no se instala el daemon mtpd de Samsung
-diff --git a/ramdisk/etc/init.target.rc b/ramdisk/etc/init.target.rc
-index 3e1ed63..5bbcac2 100644
---- a/ramdisk/etc/init.target.rc
-+++ b/ramdisk/etc/init.target.rc
-@@ -22,7 +22,7 @@ on boot
-     write /proc/sys/vm/min_free_kbytes 32768
- 
-     # Tune virtual memory
--    write /proc/sys/vm/swappiness 160
-+    write /proc/sys/vm/swappiness 40
-     write /proc/sys/vm/vfs_cache_pressure 50
- 
- on fs
 diff --git a/system.prop b/system.prop
 index d6db64d..517955e 100644
 --- a/system.prop

@@ -1,5 +1,5 @@
 diff --git a/arch/arm/configs/lineage-j2lte_defconfig b/arch/arm/configs/lineage-j2lte_defconfig
-index b87ac62..493bef4 100644
+index b87ac62..24e8e1f 100644
 --- a/arch/arm/configs/lineage-j2lte_defconfig
 +++ b/arch/arm/configs/lineage-j2lte_defconfig
 @@ -97,20 +97,20 @@ CONFIG_RCU_STALL_COMMON=y
@@ -51,6 +51,22 @@ index b87ac62..493bef4 100644
  CONFIG_SCHED_HRTICK=y
  # CONFIG_THUMB2_KERNEL is not set
  CONFIG_AEABI=y
+@@ -701,12 +701,12 @@ CONFIG_TCP_CONG_HTCP=y
+ # CONFIG_TCP_CONG_VENO is not set
+ # CONFIG_TCP_CONG_YEAH is not set
+ # CONFIG_TCP_CONG_ILLINOIS is not set
+-CONFIG_DEFAULT_BIC=y
++# CONFIG_DEFAULT_BIC is not set
+ # CONFIG_DEFAULT_CUBIC is not set
+ # CONFIG_DEFAULT_HTCP is not set
+-# CONFIG_DEFAULT_WESTWOOD is not set
++CONFIG_DEFAULT_WESTWOOD=y
+ # CONFIG_DEFAULT_RENO is not set
+-CONFIG_DEFAULT_TCP_CONG="bic"
++CONFIG_DEFAULT_TCP_CONG="westwood"
+ # CONFIG_TCP_MD5SIG is not set
+ CONFIG_IPV6=y
+ CONFIG_IPV6_PRIVACY=y
 @@ -3371,7 +3371,7 @@ CONFIG_SEC_DEBUG_LAST_KMSG=y
  CONFIG_SEC_PM=y
  CONFIG_SEC_PM_DEBUG=y

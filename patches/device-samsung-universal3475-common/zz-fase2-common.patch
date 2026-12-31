@@ -10,6 +10,21 @@ index ddebb48..20dab40 100644
 +# fstab en vendor para swapon_all (zram), como en 19.1
 +PRODUCT_COPY_FILES += \
 +    device/samsung/universal3475-common/ramdisk/etc/fstab.universal3475:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.universal3475
+diff --git a/device-common_go.mk b/device-common_go.mk
+index 8062552..29281a2 100644
+--- a/device-common_go.mk
++++ b/device-common_go.mk
+@@ -37,7 +37,9 @@ PRODUCT_ART_TARGET_INCLUDE_DEBUG_BUILD := false
+ # low-RAM devices (saves RAM and storage).
+ PRODUCT_PACKAGES += \
+     InProcessNetworkStack \
+-    com.android.tethering.inprocess
++    com.android.tethering.inprocess \
++    CellBroadcastAppPlatform \
++    CellBroadcastServiceModulePlatform
+ 
+ # (6) Strip the local variable table and the local variable type table to reduce
+ # the size of the system image. HDWP/JDWP only; no effect on stack traces.
 diff --git a/overlay/packages/apps/Dialer/java/com/android/dialer/callrecord/res/values/config.xml b/overlay/packages/apps/Dialer/java/com/android/dialer/callrecord/res/values/config.xml
 new file mode 100644
 index 0000000..abb4080

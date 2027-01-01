@@ -1,0 +1,13 @@
+diff --git a/mm/swap_state.c b/mm/swap_state.c
+index 555264c1..606a4538 100755
+--- a/mm/swap_state.c
++++ b/mm/swap_state.c
+@@ -354,7 +354,7 @@ struct page *read_swap_cache_async(swp_entry_t entry, gfp_t gfp_mask,
+ 			 * scheduler here, if there are some more important
+ 			 * tasks to run.
+ 			 */
+-			cond_resched();
++			schedule_timeout_uninterruptible(1);
+ 			continue;
+ 		}
+ 		if (err) {		/* swp entry is obsolete ? */

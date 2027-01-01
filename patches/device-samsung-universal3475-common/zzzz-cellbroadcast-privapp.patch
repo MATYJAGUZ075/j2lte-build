@@ -1,0 +1,35 @@
+diff --git a/configs/permissions/privapp-permissions-cellbroadcast.xml b/configs/permissions/privapp-permissions-cellbroadcast.xml
+new file mode 100644
+index 0000000..9fa9423
+--- /dev/null
++++ b/configs/permissions/privapp-permissions-cellbroadcast.xml
+@@ -0,0 +1,18 @@
++<?xml version="1.0" encoding="utf-8"?>
++<permissions>
++    <privapp-permissions package="com.android.cellbroadcastreceiver">
++        <permission name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>
++        <permission name="android.permission.MODIFY_PHONE_STATE"/>
++        <permission name="android.permission.BROADCAST_CLOSE_SYSTEM_DIALOGS"/>
++        <permission name="android.permission.RECEIVE_EMERGENCY_BROADCAST"/>
++        <permission name="android.permission.MODIFY_CELL_BROADCASTS"/>
++        <permission name="android.permission.INTERACT_ACROSS_USERS"/>
++        <permission name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>
++        <permission name="android.permission.STATUS_BAR"/>
++        <permission name="android.permission.MANAGE_USERS"/>
++    </privapp-permissions>
++    <privapp-permissions package="com.android.cellbroadcastservice">
++        <permission name="android.permission.READ_PRIVILEGED_PHONE_STATE"/>
++        <permission name="android.permission.MODIFY_PHONE_STATE"/>
++    </privapp-permissions>
++</permissions>
+diff --git a/device-common.mk b/device-common.mk
+index 46e3b12..453fa94 100644
+--- a/device-common.mk
++++ b/device-common.mk
+@@ -443 +443,6 @@ PRODUCT_COPY_FILES += \
+     device/samsung/universal3475-common/ramdisk/etc/fstab.universal3475:$(TARGET_COPY_OUT_VENDOR)/etc/fstab.universal3475
++
++# Permisos privilegiados de CellBroadcast
++PRODUCT_COPY_FILES += \
++    $(LOCAL_PATH)/configs/permissions/privapp-permissions-cellbroadcast.xml:$(TARGET_COPY_OUT_SYSTEM)/etc/permissions/privapp-permissions-cellbroadcast.xml \
++    $(LOCAL_PATH)/configs/permissions/privapp-permissions-cellbroadcast.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/privapp-permissions-cellbroadcast.xml

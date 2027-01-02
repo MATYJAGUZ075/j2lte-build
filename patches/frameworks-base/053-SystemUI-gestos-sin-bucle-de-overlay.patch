@@ -1,0 +1,25 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/navigationbar/NavigationBarInflaterView.java b/packages/SystemUI/src/com/android/systemui/navigationbar/NavigationBarInflaterView.java
+index 51feed8..c3a98f9 100644
+--- a/packages/SystemUI/src/com/android/systemui/navigationbar/NavigationBarInflaterView.java
++++ b/packages/SystemUI/src/com/android/systemui/navigationbar/NavigationBarInflaterView.java
+@@ -28,6 +28,7 @@ import android.content.res.Configuration;
+ import android.graphics.drawable.Icon;
+ import android.os.RemoteException;
+ import android.os.ServiceManager;
++import android.os.UserHandle;
+ import android.util.AttributeSet;
+ import android.util.Log;
+ import android.util.SparseArray;
+@@ -123,6 +124,12 @@ public class NavigationBarInflaterView extends FrameLayout
+         super(context, attrs);
+         createInflaters();
+         mOverviewProxyService = Dependency.get(OverviewProxyService.class);
++        // Leer el ajuste antes de registrar el listener: con el campo en false,
++        // updateHint() activa el overlay y el tunable lo desactiva despues, y
++        // cada cambio recrea la barra (bucle en navegacion por gestos).
++        mIsHintEnabled = LineageSettings.System.getIntForUser(context.getContentResolver(),
++                LineageSettings.System.NAVIGATION_BAR_HINT, 1,
++                UserHandle.USER_CURRENT) != 0;
+         mNavBarMode = Dependency.get(NavigationModeController.class).addListener(this);
+     }
+ 

@@ -1,0 +1,24 @@
+diff --git a/system/gd/hci/hci_layer.cc b/system/gd/hci/hci_layer.cc
+index dae752a..20751f8 100644
+--- a/system/gd/hci/hci_layer.cc
++++ b/system/gd/hci/hci_layer.cc
+@@ -377,6 +377,9 @@ struct HciLayer::impl {
+             // registra y se ignora, el stack sigue vivo.
+             LOG_WARN("Received %s event with OpCode 0x%04hx (%s) without a waiting command",
+                      EventCodeText(event_code).c_str(), op_code, OpCodeText(op_code).c_str());
++            // Sin comando en espera, log_hci_event() desreferencia un puntero
++            // nulo con cualquier opcode distinto de NONE: descartar el evento.
++            return;
+           }
+       }
+       if (event_code == EventCode::COMMAND_STATUS) {
+@@ -389,6 +392,9 @@ struct HciLayer::impl {
+           if (op_code != OpCode::NONE) {
+             LOG_WARN("Received %s event with OpCode 0x%04hx (%s) without a waiting command",
+                      EventCodeText(event_code).c_str(), op_code, OpCodeText(op_code).c_str());
++            // Sin comando en espera, log_hci_event() desreferencia un puntero
++            // nulo con cualquier opcode distinto de NONE: descartar el evento.
++            return;
+           }
+       }
+       std::unique_ptr<CommandView> no_waiting_command{nullptr};

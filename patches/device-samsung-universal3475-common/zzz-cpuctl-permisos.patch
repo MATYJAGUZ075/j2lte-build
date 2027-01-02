@@ -1,0 +1,13 @@
+diff --git a/ramdisk/etc/init.universal3475.rc b/ramdisk/etc/init.universal3475.rc
+index 5a8eb7e..855eb04 100644
+--- a/ramdisk/etc/init.universal3475.rc
++++ b/ramdisk/etc/init.universal3475.rc
+@@ -17,7 +17,7 @@ on init
+     mkdir /storage/emulated 0555 root root
+ 
+     # CPUSETS permission
+-    chmod 0660 /dev/cpuctl
++    chmod 0755 /dev/cpuctl
+     # Support legacy paths
+     symlink /sdcard /storage/sdcard0
+     symlink /storage/usbdisk /mnt/usbdisk

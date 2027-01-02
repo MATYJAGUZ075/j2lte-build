@@ -1,0 +1,17 @@
+diff --git a/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java b/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
+index 5196e10..3d85631 100644
+--- a/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
++++ b/packages/SystemUI/src/com/android/systemui/statusbar/phone/DozeServiceHost.java
+@@ -201,7 +201,11 @@ public final class DozeServiceHost implements DozeHost {
+             mDozingRequested = true;
+             updateDozing();
+             mDozeLog.traceDozing(mStatusBarStateController.isDozing());
+-            mCentralSurfaces.updateIsKeyguard();
++            // DozeService puede arrancar antes que CentralSurfaces si SystemUI
++            // se reinicia con la pantalla apagada.
++            if (mCentralSurfaces != null) {
++                mCentralSurfaces.updateIsKeyguard();
++            }
+         }
+     }
+ 
